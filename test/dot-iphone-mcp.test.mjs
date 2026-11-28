@@ -78,6 +78,9 @@ test('dot-iphone-mcp: pairing, device-tool round-trip, Sentinel guards, LiveActi
   assert.equal(typeof pairJson.snapshot.rhythm.mode, 'string');
   assert.equal(typeof pairJson.snapshot.counts.wait, 'number');
   assert.equal(typeof pairJson.snapshot.firstAha.headline, 'string');
+  assert.equal(pairJson.snapshot.todayFocus.id, 'mcp-welcome-card');
+  assert.ok(pairJson.snapshot.carouselCards.length >= 1);
+  assert.ok(pairJson.snapshot.messages.length >= 1);
   assert.ok(Array.isArray(pairJson.snapshot.connectors));
 
   const token = pairJson.token;
@@ -85,6 +88,52 @@ test('dot-iphone-mcp: pairing, device-tool round-trip, Sentinel guards, LiveActi
     Authorization: `Bearer ${token}`,
     'Content-Type': 'application/json',
   };
+
+  // 1b. Non-DSH iOS tabs & chat endpoints return clean 200 JSON / NDJSON (zero 404s)
+  const chatStreamRes = await fetch(`${baseUrl}/api/chat/stream`, {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ text: '你好，测试独立连接', clientRequestId: 'req-stream-1' }),
+  });
+  assert.equal(chatStreamRes.status, 200);
+  const ndjsonLines = (await chatStreamRes.text()).trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepEqual(ndjsonLines.map((x) => x.type), ['ack', 'text_delta', 'done']);
+  assert.equal(ndjsonLines[2].ok, true);
+
+  const cmdRes = await fetch(`${baseUrl}/api/command`, {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ text: '再试一下', clientRequestId: 'req-cmd-1' }),
+  });
+  assert.equal(cmdRes.status, 200);
+  assert.equal((await cmdRes.json()).ok, true);
+
+  const connJson = await (await fetch(`${baseUrl}/api/connectors`, { headers: authHeaders })).json();
+  assert.equal(connJson.ok, true);
+  assert.ok(Array.isArray(connJson.connectors));
+
+  const sessionsJson = await (await fetch(`${baseUrl}/api/sessions`, { headers: authHeaders })).json();
+  assert.equal(sessionsJson.ok, true);
+  assert.ok(sessionsJson.sessions.length >= 1);
+
+  const archiveJson = await (await fetch(`${baseUrl}/api/outputs/archive`, { headers: authHeaders })).json();
+  assert.equal(archiveJson.ok, true);
+  assert.deepEqual(archiveJson.items, []);
+
+  const remAdd = await (await fetch(`${baseUrl}/api/reminders`, {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ action: 'add', text: '测试提醒项', timeLabel: '今天' }),
+  })).json();
+  assert.equal(remAdd.ok, true);
+  assert.equal(remAdd.snapshot.reminders.length, 1);
+  const remToggle = await (await fetch(`${baseUrl}/api/reminders`, {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ action: 'toggle', id: remAdd.snapshot.reminders[0].id }),
+  })).json();
+  assert.equal(remToggle.ok, true);
+  assert.equal(remToggle.snapshot.reminders[0].done, true);
 
   // 2. /api/mcp/device-call enforces strict loopback, Bearer auth, write block, and Sentinel secret filter
   const forwardedRes = await fetch(`${baseUrl}/api/mcp/device-call`, {
