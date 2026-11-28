@@ -84,6 +84,7 @@ test('dot-iphone-mcp: pairing, device-tool round-trip, Sentinel guards, LiveActi
   assert.ok(Array.isArray(pairJson.snapshot.connectors));
   assert.equal(typeof pairJson.snapshot.proactiveSettings.quietHours.start, 'string');
   assert.equal(typeof pairJson.snapshot.proactiveSettings.quietHours.end, 'string');
+  assert.equal(pairJson.snapshot.suggestedPrompts.length, 2);
 
   const token = pairJson.token;
   const authHeaders = {
@@ -95,12 +96,13 @@ test('dot-iphone-mcp: pairing, device-tool round-trip, Sentinel guards, LiveActi
   const chatStreamRes = await fetch(`${baseUrl}/api/chat/stream`, {
     method: 'POST',
     headers: authHeaders,
-    body: JSON.stringify({ text: '你好，测试独立连接', clientRequestId: 'req-stream-1' }),
+    body: JSON.stringify({ text: '支持哪些 iPhone 能力与审批？', clientRequestId: 'req-stream-1' }),
   });
   assert.equal(chatStreamRes.status, 200);
   const ndjsonLines = (await chatStreamRes.text()).trim().split('\n').map((l) => JSON.parse(l));
   assert.deepEqual(ndjsonLines.map((x) => x.type), ['ack', 'text_delta', 'done']);
   assert.equal(ndjsonLines[2].ok, true);
+  assert.match(ndjsonLines[2].reply, /13 项/);
 
   const cmdRes = await fetch(`${baseUrl}/api/command`, {
     method: 'POST',
@@ -117,6 +119,15 @@ test('dot-iphone-mcp: pairing, device-tool round-trip, Sentinel guards, LiveActi
   const sessionsJson = await (await fetch(`${baseUrl}/api/sessions`, { headers: authHeaders })).json();
   assert.equal(sessionsJson.ok, true);
   assert.ok(sessionsJson.sessions.length >= 1);
+
+  const todayDismissRes = await (await fetch(`${baseUrl}/api/today/act`, {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ cardId: 'mcp-welcome-card', action: 'complete' }),
+  })).json();
+  assert.equal(todayDismissRes.ok, true);
+  assert.equal(todayDismissRes.snapshot.todayFocus, null);
+  assert.deepEqual(todayDismissRes.snapshot.carouselCards, []);
 
   const archiveJson = await (await fetch(`${baseUrl}/api/outputs/archive`, { headers: authHeaders })).json();
   assert.equal(archiveJson.ok, true);
