@@ -11,7 +11,12 @@ import {
   sendLiveActivityPush,
 } from '../lib/apns-sender.mjs';
 import { createStandaloneBridgeServer } from '../lib/standalone-server.mjs';
-import { createIphoneMcpServer, MCP_TOOLS } from '../mcp/dot-iphone-mcp-server.mjs';
+import { probeDotTunnelHealth } from '../lib/tunnel.mjs';
+import {
+  createIphoneMcpServer,
+  MCP_TOOLS,
+  resolveBridgeConnectionFromEnv,
+} from '../mcp/dot-iphone-mcp-server.mjs';
 
 function makeTmpDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -91,6 +96,26 @@ test('dot-iphone-mcp: pairing, device-tool round-trip, Sentinel guards, LiveActi
     Authorization: `Bearer ${token}`,
     'Content-Type': 'application/json',
   };
+
+  // 1a. /api/health matches tunnel.mjs verifier contract (app + fingerprint) and DOT_MOBILE_* env fallback
+  const healthJson = await (await fetch(`${baseUrl}/api/health`)).json();
+  assert.equal(healthJson.ok, true);
+  assert.equal(healthJson.app, 'dot-mobile-bridge');
+  assert.equal(healthJson.service, 'dot-iphone-mcp-bridge');
+  assert.equal(healthJson.fingerprint, pairJson.fingerprint);
+  const tunnelProbe = await probeDotTunnelHealth(baseUrl, {
+    expectedFingerprint: pairJson.fingerprint,
+    allowProxyFallback: false,
+  });
+  assert.equal(tunnelProbe.healthy, true);
+  assert.equal(tunnelProbe.status, 200);
+  const envResolved = resolveBridgeConnectionFromEnv({
+    DOT_MOBILE_STATE_DIR: stateDir,
+    DOT_MOBILE_PORT: String(started.port),
+  });
+  assert.equal(envResolved.bridgeUrl, baseUrl);
+  assert.equal(envResolved.bearerToken, token);
+  assert.equal(envResolved.stateDir, stateDir);
 
   // 1b. Non-DSH iOS tabs & chat endpoints return clean 200 JSON / NDJSON (zero 404s)
   const chatStreamRes = await fetch(`${baseUrl}/api/chat/stream`, {

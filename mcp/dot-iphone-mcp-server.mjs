@@ -264,6 +264,7 @@ export const MCP_TOOLS = [
 
 export function resolveBridgeConnectionFromEnv(env = process.env) {
   const stateDir = env.DOT_BRIDGE_STATE_DIR?.trim()
+    || env.DOT_MOBILE_STATE_DIR?.trim()
     || path.join(os.homedir(), '.dsh', 'dot-mobile-bridge');
   let fileConfig = null;
   try {
@@ -274,7 +275,7 @@ export function resolveBridgeConnectionFromEnv(env = process.env) {
   } catch {
     fileConfig = null;
   }
-  const port = Number(env.DOT_BRIDGE_PORT || fileConfig?.port || 58471);
+  const port = Number(env.DOT_BRIDGE_PORT || env.DOT_MOBILE_PORT || fileConfig?.port || 58471);
   const bridgeUrl = (env.DOT_BRIDGE_URL?.trim() || `http://127.0.0.1:${port}`).replace(/\/+$/, '');
   const bearerToken = env.DOT_BRIDGE_TOKEN?.trim() || String(fileConfig?.bearerToken || '').trim();
   return { bridgeUrl, bearerToken, stateDir };

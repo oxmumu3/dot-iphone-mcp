@@ -1,28 +1,43 @@
 # @oxmumu3/dot-iphone-mcp
 
-Give **Claude Code**, **Codex**, **Cursor**, **Antigravity**, **DeepSeek Harness**, and **OpenClaw** real-time access to your iPhone (Calendar, Reminders, Alarms/Timers, Contacts, Health summary, Maps/Navigation, Shortcuts) plus **Lock Screen & Dynamic Island (`Live Activity`) approval cards** — powered by the official App Store **[DSH Dot](https://apps.apple.com)** app with zero external npm dependencies.
+Give **Claude Code**, **Codex**, **Cursor**, **Antigravity**, **DeepSeek Harness**, **WorkBuddy**, **千问办公**, and **OpenClaw** real-time access to your iPhone (Calendar, Reminders, Alarms/Timers, Contacts, Health summary, Maps/Navigation, Shortcuts) plus **Lock Screen & Dynamic Island (`Live Activity`) approval cards** — powered by the official App Store **[DSH Dot](https://apps.apple.com/app/id6835137129)** app with zero external npm dependencies.
 
-> **100% Local Bridge + Zero-Retention Push Relay**: All MCP calls stay on your Mac (`127.0.0.1` loopback + `Bearer` token), device tools stream directly between your Mac and paired iPhone over LAN / Tailscale / Cloudflared, and Lock Screen / Dynamic Island wakeup notifications go through a stateless open-source Cloudflare Worker relay ([`apns-relay/worker.mjs`](apns-relay/worker.mjs)) that stores zero user data and logs zero payloads.
+> **100% Local Bridge + Zero-Retention Push Relay**: All MCP calls stay on your Mac/PC (`127.0.0.1` loopback + `Bearer` token), device tools stream directly between your computer and paired iPhone over LAN / Tailscale / Cloudflared, and Lock Screen / Dynamic Island wakeup notifications go through a stateless open-source Cloudflare Worker relay ([`apns-relay/worker.mjs`](apns-relay/worker.mjs)) that stores zero user data and logs zero payloads.
 
 ---
 
-## Quick Start
+## Quick Start（两步零命令接入 · 推荐）
 
-### 1. Install the iOS Companion App
-Download **DSH Dot** from the Apple App Store (`v1.3.9+`) on your iPhone.
+### Step 1 · Install the iOS Companion App
+Download **[DSH Dot](https://apps.apple.com/app/id6835137129)** from the Apple App Store (`v1.3.9+`) on your iPhone.
 
-### 2. Start & Pair the Local Bridge on Mac
+### Step 2 · Paste One Sentence to Any Desktop AI Agent
+Open your desktop AI Agent (**Claude Code / Codex / Cursor / Antigravity / DeepSeek Harness / WorkBuddy / 千问办公 / OpenClaw**), send this message, click **Allow** when prompted, and enter the 6-digit PIN in **DSH Dot** on your iPhone:
+
+```text
+帮我安装并配置 @oxmumu3/dot-iphone-mcp：先启动本机守护桥并生成 6 位配对码给我，等我在手机 DSH Dot 配对完成后，再把 iphone MCP 配置到当前工具并检查连接状态。
+```
+
+> - **Same Wi-Fi**: Works out of the box with zero extra setup.
+> - **5G / Remote Network**: Install [`cloudflared`](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) (`brew install cloudflared` on macOS) and the bridge will automatically open and self-heal an encrypted HTTPS Quick Tunnel.
+> - **Windows / Linux**: `install-agent` is macOS LaunchAgent only; run `npx -y @oxmumu3/dot-iphone-mcp serve` directly in the background.
+
+---
+
+## Manual Setup（手动命令行方式）
+
+### 1. Start & Pair the Local Bridge
 ```bash
-# Start the local bridge daemon (or install macOS auto-start LaunchAgent)
-npx @oxmumu3/dot-iphone-mcp install-agent
+# macOS: install auto-start LaunchAgent (Windows/Linux: use `npx -y @oxmumu3/dot-iphone-mcp serve`)
+npx -y @oxmumu3/dot-iphone-mcp install-agent
 
 # Print your 6-digit pairing PIN + QR banner
-npx @oxmumu3/dot-iphone-mcp pair
+npx -y @oxmumu3/dot-iphone-mcp pair
 ```
-Open **DSH Dot** on your iPhone -> **Pair / Connect** -> enter the 6-digit PIN shown in terminal (valid for 15 minutes).
+Open **[DSH Dot](https://apps.apple.com/app/id6835137129)** on your iPhone -> **Pair / Connect** -> enter the 6-digit PIN shown in terminal (valid for 15 minutes).
 
-### 3. Add `iphone` MCP Server to Your Agent
-Run `npx @oxmumu3/dot-iphone-mcp setup` to print ready-to-paste snippets, or add manually:
+### 2. Add `iphone` MCP Server to Your Agent
+Run `npx -y @oxmumu3/dot-iphone-mcp setup` to print ready-to-paste snippets, or add manually:
 
 **Claude Code / Cursor / Antigravity (`mcp_config.json`)**
 ```json
