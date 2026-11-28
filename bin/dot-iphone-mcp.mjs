@@ -14,7 +14,7 @@ import {
 import { formatPairingBanner } from '../lib/qr-terminal.mjs';
 import { publishPinBootstrapBeacon, publishRendezvousBeacon } from '../lib/rendezvous.mjs';
 import { createStandaloneBridgeServer } from '../lib/standalone-server.mjs';
-import { findCloudflaredBinary } from '../lib/tunnel.mjs';
+import { ensureCloudflaredBinary, findCloudflaredBinary } from '../lib/tunnel.mjs';
 import { runStdioServer } from '../mcp/dot-iphone-mcp-server.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -82,19 +82,43 @@ if (!cmd) {
     process.on('SIGTERM', shutdown);
   } else if (cmd === 'pair' || cmd === 'pin') {
     const rotate = args.includes('--rotate') || cmd === 'pin';
-    const config = rotate ? rotatePairingPin(stateDir) : loadOrCreateBridgeConfig(stateDir).config;
+    let config = rotate ? rotatePairingPin(stateDir) : loadOrCreateBridgeConfig(stateDir).config;
+
+    // Wait briefly for a freshly started local bridge daemon to allocate its 5G Quick Tunnel URL
+    const waitDeadline = Date.now() + 15_000;
+    let activeRemoteUrl = null;
+    while (Date.now() < waitDeadline) {
+      let health = null;
+      try {
+        const res = await fetch(`http://127.0.0.1:${config.port}/api/health`, {
+          signal: AbortSignal.timeout(1200),
+        });
+        if (res.ok) health = await res.json();
+      } catch {
+        health = null;
+      }
+      if (!health?.ok) break;
+      if (health.remoteUrl) {
+        activeRemoteUrl = health.remoteUrl;
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 500));
+    }
+
+    config = loadOrCreateBridgeConfig(stateDir).config;
+    const remoteUrl = activeRemoteUrl || config.remoteUrl || null;
     const lanUrls = listLanIPv4Addresses().map((ip) => `http://${ip}:${config.port}`);
     await publishPinBootstrapBeacon({
       pin: config.pairingPin,
       expiresAt: config.pinExpiresAt,
       lanUrl: lanUrls[0] || `http://127.0.0.1:${config.port}`,
-      remoteUrl: config.remoteUrl,
+      remoteUrl,
       deviceName: config.deviceName,
     }).catch(() => {});
     await publishRendezvousBeacon({
       bearerTokenHex: config.bearerToken,
       lanUrl: lanUrls[0] || `http://127.0.0.1:${config.port}`,
-      remoteUrl: config.remoteUrl,
+      remoteUrl,
       deviceName: config.deviceName,
       port: config.port,
     }).catch(() => {});
@@ -103,14 +127,14 @@ if (!cmd) {
         deviceName: config.deviceName,
         port: config.port,
         lanUrls,
-        remoteUrl: config.remoteUrl,
+        remoteUrl,
         pin: config.pairingPin,
         expiresAt: config.pinExpiresAt,
       }),
     );
   } else if (cmd === 'doctor') {
     const { config } = loadOrCreateBridgeConfig(stateDir);
-    const cloudflared = findCloudflaredBinary();
+    const cloudflared = findCloudflaredBinary(stateDir);
     let health = null;
     try {
       const res = await fetch(`http://127.0.0.1:${config.port}/api/health`, {
@@ -138,7 +162,8 @@ if (!cmd) {
       console.error('[dot-iphone-mcp] install-agent supports macOS LaunchAgent only. Run `dot-iphone-mcp serve` directly.');
       process.exitCode = 1;
     } else {
-      const { stateDir: dir } = loadOrCreateBridgeConfig(stateDir);
+      const { config, stateDir: dir } = loadOrCreateBridgeConfig(stateDir);
+      await ensureCloudflaredBinary({ stateDir: dir });
       const logDir = path.join(dir, 'logs');
       fs.mkdirSync(logDir, { recursive: true, mode: 0o700 });
       fs.mkdirSync(path.dirname(LAUNCH_AGENT_PLIST), { recursive: true });
@@ -154,6 +179,16 @@ if (!cmd) {
       } catch {}
       execFileSync('launchctl', ['bootstrap', `gui/${uid}`, LAUNCH_AGENT_PLIST], { stdio: 'inherit' });
       execFileSync('launchctl', ['kickstart', '-k', `gui/${uid}/${LAUNCH_AGENT_LABEL}`], { stdio: 'inherit' });
+      const readyDeadline = Date.now() + 3000;
+      while (Date.now() < readyDeadline) {
+        try {
+          const res = await fetch(`http://127.0.0.1:${config.port}/api/health`, {
+            signal: AbortSignal.timeout(800),
+          });
+          if (res.ok) break;
+        } catch {}
+        await new Promise((r) => setTimeout(r, 250));
+      }
       console.log(`[dot-iphone-mcp] LaunchAgent installed and started: ${LAUNCH_AGENT_PLIST}`);
     }
   } else if (cmd === 'uninstall-agent') {

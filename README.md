@@ -18,9 +18,8 @@ Open your desktop AI Agent (**Claude Code / Codex / Cursor / Antigravity / DeepS
 帮我安装并配置 @oxmumu3/dot-iphone-mcp：先启动本机守护桥并生成 6 位配对码给我，等我在手机 DSH Dot 配对完成后，再把 iphone MCP 配置到当前工具并检查连接状态。
 ```
 
-> - **Same Wi-Fi**: Works out of the box with zero extra setup.
-> - **5G / Remote Network**: Install [`cloudflared`](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) (`brew install cloudflared` on macOS) and the bridge will automatically open and self-heal an encrypted HTTPS Quick Tunnel.
-> - **Windows / Linux**: `install-agent` is macOS LaunchAgent only; run `npx -y @oxmumu3/dot-iphone-mcp serve` directly in the background.
+> - **Same Wi-Fi & 5G Remote Out of the Box**: Same Wi-Fi connects directly over LAN; for 5G / cross-network access, `dot-iphone-mcp` automatically downloads Cloudflare's official `cloudflared` binary into `~/.dsh/dot-mobile-bridge/bin/` on first run (if not already installed) and opens a self-healing encrypted HTTPS Quick Tunnel — zero Homebrew or manual tunnel setup required.
+> - **Windows / Linux**: `install-agent` is macOS LaunchAgent only; run `npx -y @oxmumu3/dot-iphone-mcp serve` directly in the background (auto `cloudflared` 5G tunnel also works on Windows/Linux).
 
 ---
 

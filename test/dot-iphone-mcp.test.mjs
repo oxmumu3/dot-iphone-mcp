@@ -11,7 +11,12 @@ import {
   sendLiveActivityPush,
 } from '../lib/apns-sender.mjs';
 import { createStandaloneBridgeServer } from '../lib/standalone-server.mjs';
-import { probeDotTunnelHealth } from '../lib/tunnel.mjs';
+import {
+  ensureCloudflaredBinary,
+  getManagedCloudflaredPath,
+  probeDotTunnelHealth,
+  resolveCloudflaredDownloadSpec,
+} from '../lib/tunnel.mjs';
 import {
   createIphoneMcpServer,
   MCP_TOOLS,
@@ -393,4 +398,39 @@ test('dot-iphone-mcp: pairing, device-tool round-trip, Sentinel guards, LiveActi
   assert.equal(responses[0].result.serverInfo.name, 'dot-iphone-mcp');
   assert.equal(responses[1].result.tools.length, 13);
   assert.equal(JSON.parse(responses[2].result.content[0].text).onlineCount, 1);
+
+  // 8. Cloudflared auto-bootstrap spec + hermetic install into managed stateDir/bin
+  assert.match(resolveCloudflaredDownloadSpec('darwin', 'arm64').url, /cloudflared-darwin-arm64\.tgz$/);
+  assert.match(resolveCloudflaredDownloadSpec('darwin', 'x64').url, /cloudflared-darwin-amd64\.tgz$/);
+  assert.match(resolveCloudflaredDownloadSpec('linux', 'x64').url, /cloudflared-linux-amd64$/);
+  assert.match(resolveCloudflaredDownloadSpec('win32', 'x64').url, /cloudflared-windows-amd64\.exe$/);
+
+  if (process.platform !== 'win32') {
+    const cfStateDir = makeTmpDir('dot-cf-install-');
+    t.after(() => fs.rmSync(cfStateDir, { recursive: true, force: true }));
+    const { execFileSync } = await import('node:child_process');
+    const installRes = await ensureCloudflaredBinary({
+      stateDir: cfStateDir,
+      skipExisting: true,
+      logger: { log() {}, warn() {} },
+      downloadImpl: async (_url, destPath, spec) => {
+        if (spec.archive === 'tgz') {
+          const stageDir = makeTmpDir('dot-cf-stage-');
+          try {
+            const fakeBin = path.join(stageDir, 'cloudflared');
+            fs.writeFileSync(fakeBin, '#!/bin/sh\necho "cloudflared version 2026.11.test"\n', { mode: 0o755 });
+            execFileSync('tar', ['-czf', destPath, '-C', stageDir, 'cloudflared']);
+          } finally {
+            fs.rmSync(stageDir, { recursive: true, force: true });
+          }
+        } else {
+          fs.writeFileSync(destPath, '#!/bin/sh\necho "cloudflared version 2026.11.test"\n', { mode: 0o755 });
+        }
+      },
+    });
+    assert.equal(installRes.ok, true);
+    assert.equal(installRes.installed, true);
+    assert.equal(installRes.binary, getManagedCloudflaredPath(cfStateDir));
+    assert.ok(fs.existsSync(installRes.binary));
+  }
 });
