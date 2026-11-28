@@ -1,0 +1,3 @@
+name = "dot-apns-relay"
+main = "worker.mjs"
+compatibility_date = "2025-10-01"

@@ -1,0 +1,50 @@
+{
+  "name": "@oxmumu3/dot-iphone-mcp",
+  "version": "1.0.0",
+  "description": "Zero-dependency MCP server giving AI agents live iPhone access (Calendar, Reminders, Alarms, Contacts, Health, Maps, Shortcuts) and Dynamic Island approval cards via App Store DSH Dot",
+  "private": false,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "dot-iphone-mcp": "./bin/dot-iphone-mcp.mjs"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "mcp/",
+    "apns-relay/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {},
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "iphone",
+    "ios",
+    "dynamic-island",
+    "live-activity",
+    "apns",
+    "claude-code",
+    "codex",
+    "cursor",
+    "antigravity"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oxmumu3/dot-iphone-mcp.git"
+  },
+  "homepage": "https://github.com/oxmumu3/dot-iphone-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/oxmumu3/dot-iphone-mcp/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
