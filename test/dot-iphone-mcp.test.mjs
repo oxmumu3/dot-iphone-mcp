@@ -82,6 +82,8 @@ test('dot-iphone-mcp: pairing, device-tool round-trip, Sentinel guards, LiveActi
   assert.ok(pairJson.snapshot.carouselCards.length >= 1);
   assert.ok(pairJson.snapshot.messages.length >= 1);
   assert.ok(Array.isArray(pairJson.snapshot.connectors));
+  assert.equal(typeof pairJson.snapshot.proactiveSettings.quietHours.start, 'string');
+  assert.equal(typeof pairJson.snapshot.proactiveSettings.quietHours.end, 'string');
 
   const token = pairJson.token;
   const authHeaders = {
