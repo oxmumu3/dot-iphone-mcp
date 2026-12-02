@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { isIPv6 } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
   listLanIPv4Addresses,
+  listTailscaleAddresses,
   loadOrCreateBridgeConfig,
   resolveStateDir,
   rotatePairingPin,
@@ -108,16 +110,21 @@ if (!cmd) {
     config = loadOrCreateBridgeConfig(stateDir).config;
     const remoteUrl = activeRemoteUrl || config.remoteUrl || null;
     const lanUrls = listLanIPv4Addresses().map((ip) => `http://${ip}:${config.port}`);
+    const tailscaleUrls = listTailscaleAddresses().map((ip) => `http://${isIPv6(ip) ? `[${ip}]` : ip}:${config.port}`);
     await publishPinBootstrapBeacon({
       pin: config.pairingPin,
       expiresAt: config.pinExpiresAt,
       lanUrl: lanUrls[0] || `http://127.0.0.1:${config.port}`,
+      tailscaleUrl: tailscaleUrls[0] || null,
+      tailscaleUrls,
       remoteUrl,
       deviceName: config.deviceName,
     }).catch(() => {});
     await publishRendezvousBeacon({
       bearerTokenHex: config.bearerToken,
       lanUrl: lanUrls[0] || `http://127.0.0.1:${config.port}`,
+      tailscaleUrl: tailscaleUrls[0] || null,
+      tailscaleUrls,
       remoteUrl,
       deviceName: config.deviceName,
       port: config.port,
@@ -127,6 +134,7 @@ if (!cmd) {
         deviceName: config.deviceName,
         port: config.port,
         lanUrls,
+        tailscaleUrls,
         remoteUrl,
         pin: config.pairingPin,
         expiresAt: config.pinExpiresAt,
@@ -152,6 +160,7 @@ if (!cmd) {
       deviceName: config.deviceName,
       cloudflaredBinary: cloudflared,
       remoteUrl: config.remoteUrl,
+      tailscaleUrls: listTailscaleAddresses().map((ip) => `http://${isIPv6(ip) ? `[${ip}]` : ip}:${config.port}`),
       lanUrls: listLanIPv4Addresses().map((ip) => `http://${ip}:${config.port}`),
       daemonHealth: health,
     };

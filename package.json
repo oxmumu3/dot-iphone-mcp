@@ -1,6 +1,6 @@
 {
   "name": "@oxmumu3/dot-iphone-mcp",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Zero-dependency MCP server giving AI agents live iPhone access (Calendar, Reminders, Alarms, Contacts, Health, Maps, Shortcuts) and Dynamic Island approval cards via App Store DSH Dot",
   "private": false,
   "type": "module",

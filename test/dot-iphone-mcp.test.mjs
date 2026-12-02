@@ -434,3 +434,65 @@ test('dot-iphone-mcp: pairing, device-tool round-trip, Sentinel guards, LiveActi
     assert.ok(fs.existsSync(installRes.binary));
   }
 });
+
+test('Tailscale rendezvous beacons & pairing URI include ts endpoints cleanly', async () => {
+  const { buildPairingUri, formatPairingBanner } = await import('../lib/qr-terminal.mjs');
+  const {
+    openEndpointPayload,
+    openPinBootstrapPayload,
+    publishPinBootstrapBeacon,
+    publishRendezvousBeacon,
+  } = await import('../lib/rendezvous.mjs');
+
+  const uri = buildPairingUri({
+    lanUrl: 'http://192.168.1.10:58471',
+    tailscaleUrl: 'http://100.88.12.9:58471',
+    remoteUrl: 'https://demo.trycloudflare.com',
+    pin: '123456',
+    deviceName: 'MacMini',
+  });
+  const parsed = new URL(uri);
+  assert.equal(parsed.searchParams.get('ts'), 'http://100.88.12.9:58471');
+  const banner = formatPairingBanner({
+    deviceName: 'MacMini',
+    port: 58471,
+    lanUrls: ['http://192.168.1.10:58471'],
+    tailscaleUrls: ['http://100.88.12.9:58471'],
+    remoteUrl: null,
+    pin: '123456',
+    expiresAt: Date.now() + 600_000,
+  });
+  assert.ok(banner.includes('Tailscale 直连'));
+
+  const posted = [];
+  const fakeFetch = async (url, init) => {
+    posted.push({ url, body: init.body });
+    return new Response('ok', { status: 200 });
+  };
+  const token = 'ef'.repeat(32);
+  const r1 = await publishRendezvousBeacon({
+    bearerTokenHex: token,
+    lanUrl: null,
+    tailscaleUrl: 'http://100.88.12.9:58471',
+    tailscaleUrls: ['http://100.88.12.9:58471'],
+    remoteUrl: null,
+    deviceName: 'MacMini',
+    port: 58471,
+    fetchImpl: fakeFetch,
+  });
+  assert.equal(r1.ok, true);
+  assert.equal(openEndpointPayload(posted[0].body, token).tailscaleUrl, 'http://100.88.12.9:58471');
+
+  const r2 = await publishPinBootstrapBeacon({
+    pin: '654321',
+    expiresAt: Date.now() + 600_000,
+    lanUrl: 'http://192.168.1.10:58471',
+    tailscaleUrl: 'http://100.88.12.9:58471',
+    tailscaleUrls: ['http://100.88.12.9:58471'],
+    remoteUrl: null,
+    deviceName: 'MacMini',
+    fetchImpl: fakeFetch,
+  });
+  assert.equal(r2.ok, true);
+  assert.equal(openPinBootstrapPayload(posted[1].body, '654321').tailscaleUrl, 'http://100.88.12.9:58471');
+});
